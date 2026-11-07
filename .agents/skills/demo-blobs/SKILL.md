@@ -1,36 +1,48 @@
 ---
 name: demo-blobs
-description: Create a Herdr Blobs demo with scripted sessions or live coding agents, varied context sizes and rarities, an evenly spread scatter, and 60% garden zoom. Use when preparing or resetting a Blobs demonstration.
+description: Prepare a Herdr Blobs demo in a workspace with real interactive agents and subagents investigating the Herdr codebase. Use when preparing or resetting a Blobs demonstration.
 ---
 
 # Demo blobs
 
-Use the repository's `demo/workspace.mjs`. Resolve the repository root from this skill's location. Default sessions are scripted and run no AI models or API calls. When the user asks for real coding terminals, use `--live --count 6` unless they specify another count. Live mode launches interactive Codex with its configured model, a read-only sandbox, and a bounded repository explanation task. It uses the user's Codex account. Do not apply scripted status signals to live agents.
+Launch real agents with one-line investigation prompts. Reuse the Herdr codebase's workspace, creating it only when missing. Default to six top-level agents plus two subagents unless the user specifies another count. Keep investigations read-only and leave the demo open.
 
-1. Inspect `herdr-app ls` and `herdr-app status`. Read `herdr-app --skill` and the installed app guide before changing installed mods. Ensure the repo's Blobs mods and layout are installed, including `mods/blob-garden/demo.js`. Update this project's installed copies when needed; preserve unrelated mods, layouts, and existing sessions.
-2. Run `herdr-app check <installed blob-garden directory>`. Switch to the installed Blobs layout with `herdr-app do layout.switch '{"name":"blobs"}'`.
-3. Run `node demo/workspace.mjs` from the repository root. The script captures the current space and opens every demo session as a new tab there. It creates a space only when none is active. Save its JSON result outside the repository so the exact space, tab, and terminal IDs remain available. Default output is 8 named sessions spread evenly across the garden without aligned rows or columns, all six types, all four states, context usage between 2% and 98%, and some one-million-token context limits. The first session sets garden zoom to 0.6. Rarity follows type: Pebble/Sprout/Ripple are Common, Ember/Frost are Rare, Cosmic is Ultra rare.
-4. Inspect `herdr-app status`, capture `herdr-app shot /tmp/demo-blobs.png`, and view the image. Confirm the recorded demo tabs appear alongside existing tabs in the original space. Confirm the requested number of new blobs, 8 by default, spread across the garden without aligned rows or columns, varied silhouettes and sizes, readable state/context labels, and the garden's 60% control. App-wide zoom in `status` is separate. Click a blob only if needed to confirm session switching.
-5. Report the destination space ID, demo tab count, and any verification limits. Leave the demo open. When asked to reset or remove it, close each recorded demo tab with `herdr-app do tab.close '{"id":"<recorded tab>","confirmed":true}'`, then recreate if requested. Preserve the destination space and all other tabs. On partial failure, use the recorded sessions in the error output to clean up only the tabs created by that run.
+## Prepare the workspace
 
-For live mode, use `--live` in step 3 and verify each terminal with `hc get` and `hc read` before capturing the screenshot. Resolve startup dialogs through normal readiness checks. Status and harness identity come from real agents; context and rarity remain synthetic demo overrides. Leave an agent terminal selected for the screenshot. Never claim demo context counters are actual model usage.
+1. Read `herdr-app --skill`, `hc --skill`, and `herdr-app commands`. Inspect `herdr-app ls` and `herdr-app status`.
+2. Locate the Herdr codebase from existing space folders or local checkouts and confirm its identity from repository files. Use that checkout as every agent's working directory. Resolve the Blobs repository separately from this skill's location; it contains the layout and mods, not necessarily the Herdr app/core source. If the Herdr checkout cannot be found, ask for its path.
+3. Match an existing local space by its resolved folder path. Reuse it even when another space is active. If missing, create a space named `Herdr` with `space.new`, the checkout as `folder`, and the first agent as its initial tab. Otherwise create the first agent with `tab.new` and an explicit `space` ID. Record every created space, tab, and terminal ID outside the repository as soon as it is returned. Preserve existing tabs.
+4. Read the installed app guide before changing installed mods. Ensure this repository's Blobs mods and layout are installed, preserving unrelated customizations. Run `herdr-app check <installed blob-garden directory>` and switch to `blobs` with `layout.switch`.
 
-## Programmatic controls
+## Start real investigations
 
-Preview or export the default config without changing the window:
+Use interactive agents installed on the machine, with their configured models. Codex requires `--no-daemon`. Start each top-level agent in a named tab in the destination space with an explicit `folder` and `argv`; include its one-line prompt in the initial launch. Use the remaining prompts with `tab.new` after the first launch. Six concise examples follow; adapt topics to the source actually present:
+
+- `Investigate how Herdr discovers agent status and updates the UI; read-only, report key files and findings.`
+- `Investigate Herdr terminal creation and lifetime; read hc --skill, launch one interactive read-only hc child to trace cleanup and report back via hc send, collect findings, and leave both terminals open.`
+- `Investigate Herdr space and tab persistence; read hc --skill, launch one interactive read-only hc child to trace restore behavior and report back via hc send, collect findings, and leave both terminals open.`
+- `Investigate how Herdr loads mods and handles reload failures; read-only, report key files and findings.`
+- `Investigate Herdr context usage tracking and its limits; read-only, report key files and findings.`
+- `Investigate Herdr layout switching and keyboard focus; read-only, report key files and findings.`
+
+### Subagents
+
+Include real hc child terminals, not merely extra top-level tabs. Assign two parents one child each. For smaller demos, assign both children to one parent. Each parent's initial prompt must explicitly authorize its child and keep the whole prompt on one line. Each child gets one focused, read-only, one-line task and no further delegation.
+
+Have those parents read `hc --skill` and start children themselves with `hc run --bg --name <unique-name> --cwd <Herdr checkout> <interactive-agent> <one-line-task>`. This preserves the actual parent relationship through `HC_TERMINAL_ID`. Include `--no-daemon` for Codex children. Tell parents to collect their child's findings and leave its terminal available for the demo. Child prompts should name the parent terminal as their `hc send` report destination. Keep children under their parents without creating separate tabs for them.
+
+Verify actual child creation with `hc ls`, `hc get`, and `herdr-app ls`, which includes `sub_agents`. Record child terminal IDs and their parent IDs alongside the top-level sessions. If delegation did not happen, read the parent's terminal and steer it with a one-line follow-up. Report any blocked or unavailable delegation honestly.
+
+## Verify and leave open
+
+Check each agent with `hc get` and `hc read`. A successful terminal launch alone does not prove its prompt arrived or work began. Resolve startup readiness before resending a task, and read first to avoid duplicate delivery. Use `hc wait` when waiting for agents.
+
+Use real status, context telemetry, and rarity. The existing `demo/workspace.mjs` defaults to scripted sessions, while its live mode supplies synthetic visual overrides and forbids delegation; launch directly for this workflow. Do not fabricate context sizes or states to fill the garden. If needed, set garden zoom to 60% using a zoom-only demo label on one new terminal:
 
 ```sh
-node demo/workspace.mjs --dry-run > /tmp/demo-blobs.json
+hc label <terminal> 'blob.demo={"run":"<unique-demo-run>","zoom":0.6}'
 ```
 
-Edit the JSON, then run `node demo/workspace.mjs --config /tmp/demo-blobs.json`. Top-level fields are `name` for the fallback space when none is active, `zoom` as a multiplier, and `blobs`. Each blob has `title`, `status`, `app`, `type`, `used`, `limit`, and normalized `x`/`y` coordinates between 0 and 1. `--count N` generates a different count without a config. The script validates the entire config before opening sessions. Size follows `used / limit`, so a large token count alone does not imply a large body.
+Select the destination space and an agent tab. Inspect `herdr-app status`, capture `herdr-app shot /tmp/demo-blobs.png`, and view the image. Confirm the recorded top-level agents and their real subagents appear in the intended workspace. Confirm the garden's 60% control if applied; app-wide zoom is separate. Agent work can finish naturally; leave terminals open and available for follow-up.
 
-For live visual changes, read `hc get <terminal>` and replace only its `blob.demo` JSON label, preserving `run` and any other desired fields:
-
-```sh
-hc label <terminal> 'blob.demo={"run":"<recorded run>","type":"cosmic","used":980000,"limit":1000000,"x":0.5,"y":0.5}'
-```
-
-Put `zoom` on the first demo terminal's label to change demo zoom. Valid range is 0.5 to 2 in 0.1 steps. A changed zoom value applies once, leaving subsequent manual zoom controls usable. Context, type, and position labels update without restarting the session. Dragged positions take precedence over configured coordinates. Title, harness, and status come from the scripted process; edit those in the config and recreate the demo. The terminal's printed summary reflects its launch config.
-
-The garden reads overrides only from explicit `blob.demo` labels with a nonempty `run`. Removing that label restores normal telemetry and deterministic rarity. Removing all demo zoom labels restores the prior garden zoom and pan. Other agents remain visible, so total blob count can exceed the demo count when existing agents are running.
+Report the destination space, top-level agent count, subagent count, and any verification limits. For reset or removal, close only recorded demo tabs with `tab.close` and `confirmed: true`, then check for surviving recorded children and clean those up with `hc kill` and `hc rm`. Preserve the destination space and unrelated sessions. On partial failure, use the saved IDs to clean up only this run's sessions.

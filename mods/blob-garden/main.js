@@ -9,6 +9,7 @@ import { readCounters as readClaude } from "./claude.js";
 import { blobType, TYPES } from "./types.js";
 import { demoProperties } from "./demo.js";
 import { blobName, tabRenames } from "./naming.js";
+import { forkRequest } from "./fork.js";
 
 const C = { ink: "#ebdbb2", muted: "#a89984", line: "#504945", ground: "#282828", working: "#b8bb26", blocked: "#fe8019", done: "#8ec07c", idle: "#83a598", terminal: "#928374" };
 const WORD = { working: "Working", blocked: "Needs you", done: "Done", idle: "Idle" };
@@ -380,7 +381,7 @@ export default class BlobGarden extends View {
       if (gesture.address && !this.selection?.includes(gesture.address)) this.selection = [gesture.address];
       const targets = liveAgents().filter(a => this.selection?.includes(a.address))
         .map(a => ({ terminal: a.address, name: blobName(a) }));
-      if (targets.length) openOverlay({ mod: "blob-garden", kind: "popup", width: 260, height: 184,
+      if (targets.length) openOverlay({ mod: "blob-garden", kind: "popup", width: 260, height: 264,
         at: gesture.start, props: { role: "selection-menu", targets } });
     }
     cx.notify();
@@ -579,11 +580,35 @@ export default class BlobGarden extends View {
   selectionMenu() {
     const { targets = [], overlay } = props();
     const t = theme();
-    return v_flex().size_full().p(12).gap(8).bg(t.popover).text_color(t.foreground)
+    return v_flex().size_full().overflow_y_scrollbar().p(12).gap(8).bg(t.popover).text_color(t.foreground)
       .child(div().text_size(13).child(`${targets.length} selected`))
       .child(this.button("selection-open", "Open first selected", () => {
         closeOverlay(overlay); if (targets[0]) this.select(targets[0].terminal);
       }))
+      .child(this.button("selection-clone", this.cloning ? "Cloning…" : targets.length === 1 ? "Clone blob" : "Clone selected", (_event, cx) => {
+        if (this.cloning) return;
+        this.cloning = true;
+        this.cloneError = null;
+        cx.notify();
+        cx.spawn(async cx => {
+          try {
+            const blobs = liveAgents(), live = terminals();
+            const requests = [];
+            for (const address of new Set(targets.map(t => t.terminal))) {
+              const blob = blobs.find(a => a.address === address);
+              const terminal = live.find(t => t.address === address);
+              if (!blob || !terminal) throw new Error("The selected session is no longer available.");
+              const machine = spaces().find(s => s.id === blob.space)?.machine;
+              const args = await forkRequest(blob, terminal, (command, argv) => exec(command, argv, { on: machine }));
+              requests.push({ ...args, name: `${blobName(blob)} clone` });
+            }
+            for (const args of requests) run("tab.new", args);
+            closeOverlay(overlay);
+          } catch (error) { this.cloneError = String(error.message || error); }
+          finally { this.cloning = false; cx.notify(); }
+        });
+      }).tooltip("Fork this conversation, including its session history, into a new tab"))
+      .when(Boolean(this.cloneError), el => el.child(div().text_size(12).text_color(t.danger || "#fe8019").child(this.cloneError)))
       .child(this.button("selection-clear-menu", "Clear selection", () => {
         closeOverlay(overlay); run("blob-garden.clear-selection");
       }))

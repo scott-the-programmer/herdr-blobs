@@ -2,7 +2,7 @@
 
 The Blobs layout shows each agent as a blob above its terminal. Size shows context usage; color shows whether the agent is working, blocked, done, or idle. Each address keeps its face and blob type across reloads.
 
-![Herdr Blobs showing agent sessions, context usage, and the active terminal](assets/preview.png)
+![Herdr Blobs showing agent sessions, context usage, and the active terminal](preview.png)
 
 ## Use
 
@@ -12,7 +12,7 @@ Drag a blob to move it. Scroll to zoom around the cursor from 10% to 400%. Drag 
 
 Sub-agents appear as blobs tied to the blob that spawned them. They spawn beside their parent, a line joins the two, and dragging the parent brings its sub-agents along.
 
-Right-drag a box to select blobs. Hold Shift to add to the selection. Right-click a selected blob or the background for group actions. Right-click an unselected blob to select it and show its actions. Kill selected asks for confirmation before ending the selected agents and their sub-agents.
+Right-drag a box to select blobs. Hold Shift to add to the selection. Right-click a selected blob or the background for group actions. Right-click an unselected blob to select it and show its actions. Clone blob forks a Codex or Claude Code conversation, including its session history, into a new tab in the same space and current working folder. Clone selected forks every selected agent. Session lookup uses saved agent metadata and requires Python 3 when the terminal has no session label. Unsupported agents, shells, and ambiguous session matches show an error instead of starting a fresh session. Kill selected asks for confirmation before ending the selected agents and their sub-agents.
 
 Blobs bob and blink. Working blobs bob faster; idle blobs have sleepy eyes. Labels stay steady. Bobbing pauses while you drag, pan, or select.
 

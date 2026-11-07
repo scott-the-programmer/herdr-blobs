@@ -6,7 +6,10 @@ const contextSource = readFileSync(new URL('../mods/blob-garden/context.js', imp
 const contextHelpers = await import(`data:text/javascript,${encodeURIComponent(contextSource)}`);
 const demoSource = readFileSync(new URL('../mods/blob-garden/demo.js', import.meta.url), 'utf8');
 const { demoProperties } = await import(`data:text/javascript,${encodeURIComponent(demoSource)}`);
+const forkSource = readFileSync(new URL('../mods/blob-garden/fork.js', import.meta.url), 'utf8');
+const { forkRequest } = await import(`data:text/javascript,${encodeURIComponent(forkSource)}`);
 const native = {
+  forkRequest,
   demoProperties,
   ...contextHelpers,
   svg: path => element().asset(path), image: path => element().asset(path),
@@ -259,6 +262,28 @@ test('group actions require kill confirmation and kill only captured targets onc
   assert.deepEqual(calls.filter(c => c[0] === 'terminal.kill'), [
     ['terminal.kill', 't1'], ['terminal.kill', 'remote/t2']
   ]);
+});
+
+test('clone action forks captured session history once in its source space', async () => {
+  const calls = [], closed = [], tasks = [];
+  const blob = { address: 'remote/t1', title: 'One', status: 'idle', space: 'remote/space', program: { key: 'codex' } };
+  const terminal = { ...blob, state: 'live', labels: { 'codex.thread': '12345678-1234-1234-1234-123456789abc' }, cwd: '/old', foreground: { cwd: '/current' } };
+  const sandbox = { ...native, View: class {}, agents: () => [blob], terminals: () => [terminal],
+    spaces: () => [{ id: 'remote/space', machine: 'remote' }],
+    props: () => ({ role: 'selection-menu', overlay: 'menu', targets: [{ terminal: blob.address }, { terminal: blob.address }] }),
+    theme: () => ({}), div: element, h_flex: element, v_flex: element,
+    closeOverlay: id => closed.push(id), run: (command, args) => calls.push({ command, args }) };
+  vm.createContext(sandbox); vm.runInContext(source, sandbox);
+  const garden = new sandbox.BlobGarden();
+  const flatten = node => node && typeof node === 'object' ? [node, ...node.nodes.flatMap(flatten)] : [];
+  const clone = flatten(garden.render()).find(n => n.attrs.id?.[0] === 'selection-clone').attrs.on_click[0];
+  const cx = { notify() {}, spawn(fn) { tasks.push(fn(cx)); } };
+  clone({}, cx); clone({}, cx);
+  await Promise.all(tasks);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [{ command: 'tab.new', args: {
+    space: 'remote/space', name: 'One clone', argv: ['codex', 'fork', terminal.labels['codex.thread']], folder: '/current'
+  } }]);
+  assert.deepEqual(closed, ['menu']);
 });
 
 test('hover text stays within two short lines even for long titles and directories', () => {
